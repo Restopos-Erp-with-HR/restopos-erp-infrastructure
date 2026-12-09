@@ -1,6 +1,6 @@
 # ERP + HRMS Completion Backlog
 
-> Status snapshot: 2026-12-09. This is a cross-repository delivery backlog, not a claim that every item has been re-audited at field or UX level. Items marked **audit required** must be verified against current routes, UI, schema, tests, and deployment before implementation is started or completion is claimed.
+> Status snapshot: 2026-12-10. This is a cross-repository delivery backlog, not a claim that every item has been re-audited at field or UX level. Items marked **audit required** must be verified against current routes, UI, schema, tests, and deployment before implementation is started or completion is claimed.
 
 ## Delivery rules
 
@@ -11,7 +11,7 @@
 - Mark an item complete only after implementation, automated tests, and an end-to-end acceptance check.
 - For Saudi statutory features (ZATCA, WPS/Mudad, GOSI), validate against current official specifications and a qualified compliance review. Do not describe a preview/calculator as certified compliance.
 
-## Verified delivery update — 2026-12-09
+## Verified delivery update — 2026-12-10
 
 The following implementation PRs have been merged into their repositories. This records
 code integration and CI evidence only; it does not mark manual acceptance or production
@@ -28,18 +28,23 @@ release as complete.
 | HR back-office localization | HR web PR #20 | Run Arabic RTL / English LTR regression at desktop and mobile widths. |
 | Private payslip object storage | Core PR #31 | Verify encryption, tenant-scoped access, signed-download expiry, retention and migration of existing files. |
 | Durable email queue | Integrations PR #1 | Configure provider, test retries/dead-letter/idempotency and add localized templates and operational alerts. |
+| HR training and certifications | Core PR #35 + HR web PR #22 | Backend, migration, HR portal and API authorization are merged; PostgreSQL/Redis e2e suite is now enforced in CI. Complete business acceptance and role-matrix review. |
+| Saudi WPS export preparation | Core PR #37 + HR web PR #23 | Legacy HRSD bank-file generation, validation, audit record and sensitive-data permission gate are merged. Confirm the current bank/Mudad SIF layout and obtain bank acceptance before use; no Mudad upload is implemented. |
+| Tap + Moyasar payment adapters | Integrations PR #4 | Hosted-charge / Payment Intent APIs and signature-verified webhooks are merged; verified events are deduplicated and queued in Redis. Core event consumer, invoice settlement, refunds and sandbox acceptance remain open. |
+| Revenue trend analytics | Core PR #39 + ERP web PR #21 | Monthly issued-invoice trend API and localized English/Arabic dashboard are in review; merge only after backend and UI CI pass. |
+| PostgreSQL/Redis e2e CI | Core PR #36 | Dedicated database/cache service job, migration deploy and e2e suite are merged; maintain this as a required release gate. |
 | Production deployment baseline | Infrastructure PR #2; container images merged in core PR #33, ERP web PR #17, HR web PR #21 and integrations PR #2 | Staging/production deployment, rollback, migration gate and health-check rehearsal remain unperformed. |
 | Backup/restore baseline | Infrastructure PR #2 | Run restore drills; define and evidence RPO/RTO and retention. |
 
 ### Audits completed
 
-- **Integrations source audit:** connector registry is still empty. The durable email queue is present; no concrete payment, ZATCA, SMS/OTP, delivery or webhook connector is registered.
+- **Integrations source audit (follow-up 2026-12-10):** Tap and Moyasar are now registered in connector discovery. Provider webhooks are signature-verified and normalized events are deduplicated into a Redis Stream. The stream consumer that forwards events to core and settles ERP invoices is not implemented. The durable email queue is present, but delivery provider configuration and worker operations remain open. No SMS/OTP or delivery provider has been selected.
 - **Infrastructure source audit:** production Compose/Caddy baseline and backup/restore scripts are present. It is a single-host baseline, not a high-availability deployment; centralized monitoring, alerting and tracing remain open.
-- **WPS/Mudad:** core PR #32 remains unmerged. Do not generate or use a wage file until the current official Mudad/bank SIF layout, required fields and acceptance samples are confirmed.
+- **WPS/Mudad:** core PR #37 now provides a legacy HRSD bank-file preparation format, employee/bank validation, audit metadata and secure download. It is not a certified current Mudad SIF and does not upload to Mudad or initiate bank transfers. Confirm the current bank/Mudad specification and complete bank acceptance testing before production use.
 
 ### Additional HRMS gap discovered
 
-- **Training and certifications:** backend implementation is in core PR #34; the HR portal UI is being prepared separately. Keep both pending until the backend migration, CI, API authorization tests and portal acceptance pass.
+- **Training and certifications:** backend and HR portal are merged (core PR #35, HR web PR #22). The PostgreSQL/Redis e2e suite now runs in CI; complete role-matrix, Arabic/English and operational acceptance.
 
 ## Workstream A — ERP web completion
 
@@ -72,18 +77,18 @@ Repositories: `restopos-erp-web`, `restopos-hr-web`.
 
 Repository: `restopos-erp-core-v2` and supporting services.
 
-- [ ] **WPS / Mudad SIF export** — implement Saudi wage-protection file generation only after current Mudad/WPS file specification, required employee/bank/pay-period fields, validation rules, and sample certification files are confirmed. Add deterministic export, validation report, audit trail, and secure download.
-- [ ] **S3 payslip storage** — implement private object storage, encryption, tenant-scoped access, short-lived signed downloads, retention/deletion policy, and migration strategy for existing payslips.
-- [ ] **Queues and email delivery** — add durable queue processing, retries/backoff, dead-letter handling, idempotency, delivery status, templates/localization, and operational monitoring. Do not send duplicate payroll or employee notifications.
+- [x] **WPS export preparation (legacy HRSD format)** — merged in core PR #37 with employee/bank validation, payroll reconciliation, audit record and secure download. **Still blocked for statutory production use:** confirm the current Mudad/bank SIF specification and pass bank acceptance; direct Mudad upload is not implemented.
+- [x] **S3 payslip storage foundation** — core PR #31 adds private object storage and tenant-scoped signed downloads. Verify encryption, expiry, retention/deletion, migration of existing files and production bucket policy before release.
+- [ ] **Queues and email delivery** — encrypted durable email queue foundation is present. Finish worker/provider delivery, retry/backoff, dead-letter handling, delivery status, localized templates, idempotency and operational monitoring. Do not send duplicate payroll or employee notifications.
 
 ## Workstream D — Integration service audit and delivery
 
 Repository: `restopos-erp-integrations`.
 
-- [ ] **Audit current implementation** — inspect connector registry, interfaces, health checks, config, tests, deployment, and actual registered adapters. README currently describes a Phase 01 foundation and says concrete connectors/webhooks/queues arrive in Phase 07; verify code rather than assuming branches imply implementation.
+- [x] **Audit current implementation** — connector registry, configuration, health checks and provider adapters were re-audited on 2026-12-10. Tap and Moyasar are registered; email queue is present. Continue to verify each connector against live sandbox credentials and provider acceptance.
 - [ ] **Connector framework hardening** — secrets management, tenant-aware configuration, timeouts, retries, rate limits, idempotency, structured logs, health/metrics, and contract tests.
-- [ ] **Concrete connectors** — select and implement only after business requirements and credentials are confirmed; document each connector's events, data ownership, failure modes, and reconciliation path.
-- [ ] **Webhooks and sync** — signed inbound/outbound webhooks, replay protection, event delivery log, retries, and reconciliation tooling.
+- [x] **Payment connector foundation** — Tap and Moyasar adapters are merged in integrations PR #4. Remaining: sandbox acceptance, refunds/reconciliation, core event consumer and invoice settlement. SMS/OTP and delivery providers remain unselected pending requirements and credentials.
+- [ ] **Webhooks and sync** — Tap/Moyasar inbound signatures and Redis event deduplication are implemented. Build the stream consumer, core-side idempotency, delivery retries/dead-letter handling and reconciliation tooling.
 
 ## Workstream E — Infrastructure and release readiness
 
@@ -91,18 +96,18 @@ Repository: `restopos-erp-infrastructure`.
 
 - [ ] **Audit infrastructure repo** — inspect compose files, CI workflows, reusable templates, environments, secrets handling, deployment manifests, backup/restore, monitoring, alerting, and runbooks. README confirms local PostgreSQL/Redis and shared standards, but production readiness is not established by the README.
 - [ ] **Production deployment** — repeatable staging/production deployment, environment separation, secret rotation, health checks, rollback, and migration gates.
-- [ ] **Backups and disaster recovery** — encrypted automated backups, retention, restore drills, RPO/RTO targets, and documented recovery procedures.
+- [ ] **Backups and disaster recovery** — encrypted backup/restore scripts and runbook are present. Run restore drills, define/evidence RPO/RTO and retention, and add automated backup verification.
 - [ ] **Observability** — centralized structured logs, metrics, tracing/correlation IDs, alerting, queue health, and business-critical failure alerts.
 - [ ] **Security and release QA** — dependency/security scans, tenant-isolation tests, authorization matrix, penetration review, load/performance tests, accessibility/localization checks, and release checklist.
 
 ## Recommended execution order
 
-1. **Audit and freeze the baseline:** inspect infrastructure and integrations repositories; re-check the nine ERP-web gaps against current API routes and UI; produce a route-to-screen matrix.
+1. **Finish in-review work:** merge revenue trend backend/UI after CI; complete reporting acceptance. Reconcile all open PRs against the current main branches.
 2. **Close high-severity ERP surfaces:** stock operations, RBAC administration, and ZATCA console (with Phase 2 scope explicitly validated).
 3. **Complete master-data and finance workflows:** edit/detail surfaces, cost centers, AR/AP GL configuration, AR invoice posting, direct invoice flow.
 4. **Finish localization:** ERP feature pages, HR back-office pages, then Arabic/English regression QA.
-5. **Unblock backend services:** WPS/Mudad specification validation, secure payslip object storage, durable queues/email.
-6. **Deliver integrations and production readiness:** concrete connectors/webhooks, infrastructure hardening, backups, observability, security, staging and production verification.
+5. **Complete integrations:** build the payment Redis-stream consumer and core invoice settlement; validate WPS/Mudad bank format; select SMS/OTP and delivery providers; complete email delivery.
+6. **Deliver production readiness:** monitoring/alerting, backup restore drills, security/load/accessibility review, staging deployment, rollback and production verification.
 
 ## Definition of done
 
