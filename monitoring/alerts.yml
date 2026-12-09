@@ -1,0 +1,46 @@
+groups:
+  - name: restopos-service-health
+    rules:
+      - alert: RestoposCoreUnavailable
+        expr: up{job="core"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: Restopos core API is unavailable
+          description: Prometheus has failed to scrape the core API for at least two minutes.
+
+      - alert: RestoposIntegrationsUnavailable
+        expr: up{job="integrations"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: Restopos integrations API is unavailable
+          description: Prometheus has failed to scrape the integrations API for at least two minutes.
+
+      - alert: RestoposHighHttp5xxRate
+        expr: |
+          sum by (job) (rate(restopos_http_requests_total{status=~"5.."}[5m]))
+          /
+          clamp_min(sum by (job) (rate(restopos_http_requests_total[5m])), 0.001)
+          > 0.05
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Restopos HTTP 5xx rate is elevated
+          description: More than 5% of requests have returned 5xx responses for five minutes.
+
+      - alert: RestoposHighAverageRequestLatency
+        expr: |
+          sum by (job) (rate(restopos_http_request_duration_seconds_sum[5m]))
+          /
+          clamp_min(sum by (job) (rate(restopos_http_request_duration_seconds_count[5m])), 0.001)
+          > 2
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: Restopos average HTTP request latency is high
+          description: Average request duration is above two seconds for ten minutes.
