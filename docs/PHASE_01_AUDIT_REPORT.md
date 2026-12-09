@@ -47,3 +47,33 @@ commit history, branches, and contents.
 
 No existing functionality was removed or replaced (there was none). Phase 01 proceeds to
 establish architecture docs, standards, local-dev stack, CI, and runnable scaffolds.
+
+
+## Follow-up source audit — 2026-12-10
+
+This follow-up supersedes the earlier connector-registry finding below where the implementation has since changed.
+
+### Integrations
+
+- Tap and Moyasar payment adapters are now registered with the connector registry.
+- Tap hosted-charge creation and Moyasar Payment Intent creation use server-side credentials; internal routes use the shared internal service token.
+- Tap HMAC-SHA256 and Moyasar shared-secret webhooks are verified before normalization.
+- Verified payment events are deduplicated and written to the Redis Stream `restopos:integration:payment-events`.
+- **Not complete:** there is no stream consumer that forwards events to core, creates ERP receipts, settles invoices, or reconciles refunds. No provider sandbox acceptance has been recorded.
+- The encrypted email queue foundation exists, but a configured delivery provider/worker, retry/dead-letter operations and delivery monitoring remain open.
+- SMS/OTP and delivery providers have not been selected; do not assume an adapter exists.
+
+### HR / payroll
+
+- Training courses, employee training assignments and certifications are merged in core and the HR portal; PostgreSQL/Redis e2e tests are enforced in CI.
+- WPS export preparation is merged using a legacy HRSD bank-file layout with employee/bank validation and an audit record. It is **not** a certified current Mudad SIF and does not submit files to Mudad or initiate bank transfers. Bank acceptance and current-spec validation remain mandatory.
+- Payslip object-storage foundation is merged; bucket policy, encryption, retention and restore/expiry acceptance remain release gates.
+
+### Reporting and analytics
+
+- A monthly issued-invoice revenue trend API and localized English/Arabic ERP dashboard are in review. The report groups by currency and executes within the tenant context; it must pass backend e2e and UI CI before merge.
+
+### Release posture
+
+The repositories now contain more than a scaffold, but the platform is not production-ready solely because code and CI are present. Live provider credentials, sandbox/bank acceptance, payment event settlement, email delivery, observability, restore drills, staging rollout and rollback rehearsal remain outstanding.
+
