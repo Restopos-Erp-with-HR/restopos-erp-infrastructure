@@ -75,3 +75,6 @@ The application repositories publish images to GHCR on pushes to `main` and vers
 
 Never commit real secrets. Only `.env.example` files with placeholders belong in
 source control. Production migrations are never deployed destructively or automatically.
+
+Optional private Prometheus/Grafana metrics and dashboard setup: see [Observability](docs/OBSERVABILITY.md). It is an opt-in monitoring profile and is not exposed through Caddy.
+

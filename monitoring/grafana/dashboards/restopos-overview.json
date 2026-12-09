@@ -1,0 +1,65 @@
+{
+  "annotations": { "list": [] },
+  "editable": false,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "links": [],
+  "panels": [
+    {
+      "datasource": { "type": "prometheus", "uid": "restopos-prometheus" },
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
+      "gridPos": { "h": 5, "w": 12, "x": 0, "y": 0 },
+      "id": 1,
+      "targets": [{ "expr": "up{job=\"core\"}", "legendFormat": "Core API", "refId": "A" }, { "expr": "up{job=\"integrations\"}", "legendFormat": "Integrations API", "refId": "B" }],
+      "title": "Service availability (1 = up)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "restopos-prometheus" },
+      "fieldConfig": { "defaults": { "unit": "reqps" }, "overrides": [] },
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 0 },
+      "id": 2,
+      "targets": [{ "expr": "sum by (job) (rate(restopos_http_requests_total[5m]))", "legendFormat": "{{job}}", "refId": "A" }],
+      "title": "HTTP requests per second",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "restopos-prometheus" },
+      "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0, "max": 1 }, "overrides": [] },
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 5 },
+      "id": 3,
+      "targets": [{ "expr": "sum by (job) (rate(restopos_http_requests_total{status=~\"5..\"}[5m])) / clamp_min(sum by (job) (rate(restopos_http_requests_total[5m])), 0.001)", "legendFormat": "{{job}}", "refId": "A" }],
+      "title": "HTTP 5xx ratio",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "restopos-prometheus" },
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] },
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 7 },
+      "id": 4,
+      "targets": [{ "expr": "sum by (job) (rate(restopos_http_request_duration_seconds_sum[5m])) / clamp_min(sum by (job) (rate(restopos_http_request_duration_seconds_count[5m])), 0.001)", "legendFormat": "{{job}}", "refId": "A" }],
+      "title": "Average HTTP request duration",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "restopos-prometheus" },
+      "fieldConfig": { "defaults": { "unit": "bytes" }, "overrides": [] },
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 12 },
+      "id": 5,
+      "targets": [{ "expr": "process_resident_memory_bytes", "legendFormat": "{{job}}", "refId": "A" }],
+      "title": "Process resident memory",
+      "type": "timeseries"
+    }
+  ],
+  "refresh": "30s",
+  "schemaVersion": 39,
+  "style": "dark",
+  "tags": ["restopos", "operations"],
+  "templating": { "list": [] },
+  "time": { "from": "now-6h", "to": "now" },
+  "timepicker": {},
+  "timezone": "browser",
+  "title": "Restopos Operations",
+  "uid": "restopos-operations",
+  "version": 1
+}
