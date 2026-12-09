@@ -39,6 +39,20 @@ services:
       retries: 10
     logging: *default-logging
 
+  migrate:
+    image: ${CORE_MIGRATE_IMAGE:?Set CORE_MIGRATE_IMAGE}
+    profiles: [migrate]
+    restart: "no"
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - data
+    logging: *default-logging
+
   core:
     image: ${CORE_IMAGE:?Set CORE_IMAGE}
     restart: unless-stopped
@@ -53,6 +67,9 @@ services:
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?Set JWT_REFRESH_SECRET}
       MFA_ENC_KEY: ${MFA_ENC_KEY:?Set MFA_ENC_KEY}
       LOG_LEVEL: ${LOG_LEVEL:-info}
+      INTEGRATIONS_API_BASE_URL: http://integrations:3003/api/v1
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:?Set INTERNAL_API_TOKEN}
+      HR_PORTAL_URL: https://${HR_DOMAIN:?Set HR_DOMAIN}
       STORAGE_DRIVER: s3
       S3_BUCKET: ${S3_BUCKET:?Set S3_BUCKET}
       S3_REGION: ${S3_REGION:?Set S3_REGION}
