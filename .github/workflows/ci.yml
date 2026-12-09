@@ -45,7 +45,11 @@ jobs:
 
       - name: Ensure no committed .env
         run: |
-          if git ls-files | grep -E '(^|/)\.env($|\.)' | grep -v '\.env\.example$'; then
+          if git ls-files | grep -E '(^|/)\.env($|\.)' | grep -v '\.example; then
+            echo "A real .env file is committed — remove it."; exit 1
+          fi
+          echo "No committed .env files."
+; then
             echo "A real .env file is committed — remove it."; exit 1
           fi
           echo "No committed .env files."
