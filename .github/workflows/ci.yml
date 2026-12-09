@@ -23,7 +23,7 @@ jobs:
         run: docker compose --env-file .env.production.example -f docker-compose.production.yml --profile monitoring config --quiet
 
       - name: Validate Prometheus configuration and alert rules
-        run: docker run --rm -v "$PWD/monitoring:/etc/prometheus:ro" prom/prometheus:v3.1.0 promtool check config /etc/prometheus/prometheus.yml
+        run: docker run --rm --entrypoint /bin/promtool -v "$PWD/monitoring:/etc/prometheus:ro" prom/prometheus:v3.1.0 check config /etc/prometheus/prometheus.yml
 
       - name: Validate Grafana dashboard JSON
         run: jq empty monitoring/grafana/dashboards/*.json
