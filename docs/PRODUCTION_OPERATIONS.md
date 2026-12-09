@@ -12,19 +12,27 @@ This is a single-host Docker Compose baseline, not a claim that the platform is 
 
 ## First deployment
 
-1. Publish versioned images from the application repositories; avoid deploying `latest` for a controlled release.
+1. The application repositories publish GHCR images on merges to `main` and version tags (`v*`). Pin all image variables to the same tested version tag for a release; do not deploy `latest`.
 2. Copy `.env.production.example` to `.env.production` on the host and replace every placeholder using a secret manager.
 3. Create DNS A/AAAA records for all three domains pointing to the host. Open inbound TCP 80/443 and UDP 443 only.
 4. Configure a private S3 bucket with default server-side encryption, versioning, a retention/lifecycle policy, and CORS limited to the ERP/HR origins for the required methods and headers.
 5. Verify `DATABASE_URL` and `REDIS_URL` credentials match the PostgreSQL and Redis service credentials. Keep passwords URL-safe or percent-encode reserved characters in URLs.
-6. Start the data services and run database migrations using the documented release procedure; do not run destructive migrations automatically on application startup.
-7. Start the application services and Caddy:
+6. Pull the pinned images and start only the data services:
+   ```bash
+   docker compose --env-file .env.production -f docker-compose.production.yml pull
+   docker compose --env-file .env.production -f docker-compose.production.yml up -d postgres redis
+   ```
+7. Run the dedicated one-off migration image. This is an explicit release step; migrations are not run automatically on application startup:
+   ```bash
+   docker compose --env-file .env.production -f docker-compose.production.yml --profile migrate run --rm migrate
+   ```
+8. Start the application services and Caddy:
    ```bash
    docker compose --env-file .env.production -f docker-compose.production.yml config
    docker compose --env-file .env.production -f docker-compose.production.yml up -d
    docker compose --env-file .env.production -f docker-compose.production.yml ps
    ```
-8. Verify API readiness, ERP login, HR login, S3 upload/download, payroll PDF retrieval, and ZATCA sandbox behavior before routing users to the release.
+9. Verify API readiness, ERP login, HR login, S3 upload/download, payroll PDF retrieval, email queue delivery, and ZATCA sandbox behavior before routing users to the release.
 
 ## Backups and recovery
 
@@ -60,6 +68,6 @@ This is a single-host Docker Compose baseline, not a claim that the platform is 
 ## Known prerequisites not solved by this baseline
 
 - Cloud host sizing, high availability, managed database/Redis, multi-zone failover, WAF, centralized logs/metrics, and automated deployment credentials require a deployment-provider decision.
-- Email delivery needs a selected provider and credentials.
-- WPS/Mudad output must be bank-specific and bank-processed before upload; do not upload a locally generated draft as a final Mudad file.
+- Email delivery needs a selected provider endpoint/token and a shared internal API token plus queue encryption key. Payslip-ready messages are queued when an approved payroll run is marked paid; failed queue calls are logged and do not reverse the payroll payment state.
+- WPS/Mudad output in the application is a legacy HRSD bank-file draft, not a certified current Mudad SIF. Obtain the establishment bank's current input template and validate it before payroll use.
 - ZATCA production clearance requires real production onboarding and validation; Phase-1 QR or local Phase-2 stamping is not proof of live compliance.
