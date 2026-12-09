@@ -1,0 +1,65 @@
+# Production deployment and operations baseline
+
+This is a single-host Docker Compose baseline, not a claim that the platform is production-certified. It becomes deployable only after real image tags, DNS, secrets, S3 settings, and an email provider are configured and a staging rehearsal passes.
+
+## Topology
+
+- Caddy terminates TLS and routes the API, ERP, and HR domains.
+- Core API, ERP web, HR web, and integrations run as separate containers.
+- PostgreSQL and Redis are on an internal Docker network and are not published to the internet.
+- Core uses private S3-compatible storage in production. The core application intentionally refuses the local filesystem storage adapter in production.
+- Integrations email delivery is disabled until a provider endpoint, token, internal token, and AES-256 queue key are configured.
+
+## First deployment
+
+1. Publish versioned images from the application repositories; avoid deploying `latest` for a controlled release.
+2. Copy `.env.production.example` to `.env.production` on the host and replace every placeholder using a secret manager.
+3. Create DNS A/AAAA records for all three domains pointing to the host. Open inbound TCP 80/443 and UDP 443 only.
+4. Configure a private S3 bucket with default server-side encryption, versioning, a retention/lifecycle policy, and CORS limited to the ERP/HR origins for the required methods and headers.
+5. Verify `DATABASE_URL` and `REDIS_URL` credentials match the PostgreSQL and Redis service credentials. Keep passwords URL-safe or percent-encode reserved characters in URLs.
+6. Start the data services and run database migrations using the documented release procedure; do not run destructive migrations automatically on application startup.
+7. Start the application services and Caddy:
+   ```bash
+   docker compose --env-file .env.production -f docker-compose.production.yml config
+   docker compose --env-file .env.production -f docker-compose.production.yml up -d
+   docker compose --env-file .env.production -f docker-compose.production.yml ps
+   ```
+8. Verify API readiness, ERP login, HR login, S3 upload/download, payroll PDF retrieval, and ZATCA sandbox behavior before routing users to the release.
+
+## Backups and recovery
+
+- Install the `age` CLI on the deployment host.
+- Generate an age recipient/identity pair. Store the public recipient in `.env.production`; keep the private identity offline or in a separate secure backup location.
+- Schedule `bash scripts/backup-postgres.sh` daily with the host scheduler. The script streams a PostgreSQL custom-format dump directly into age encryption; it does not write an unencrypted dump to disk.
+- Verify backups regularly with `scripts/verify-backup.sh`.
+- Perform a restore drill at least quarterly in an isolated environment:
+  ```bash
+  BACKUP_FILE=./backups/restopos-postgres-YYYYMMDDTHHMMSSZ.dump.age \
+  AGE_IDENTITY=/secure/path/backup-identity.txt \
+  CONFIRM_RESTORE=YES bash scripts/restore-postgres.sh
+  ```
+- Define business-approved RPO/RTO targets before production. A database backup alone is not a complete disaster-recovery plan; include S3 object retention/versioning and Caddy data/config volumes.
+
+## Security controls
+
+- Keep `.env.production`, age identity files, S3 credentials, JWT secrets, ZATCA CSID keys, and email-provider tokens out of Git and container images.
+- Use separate, randomly generated secrets for access tokens, refresh tokens, TOTP encryption, internal service authentication, and queue payload encryption.
+- Restrict S3 IAM credentials to the required bucket/prefix and operations. Keep the bucket private; do not enable public ACLs.
+- Restrict PostgreSQL and Redis to the internal Docker network. Use unique credentials and rotate them on a documented schedule.
+- Keep ZATCA live onboarding disabled until real CSID credentials, endpoint, OTP process, and certification checks are completed.
+- Configure host firewall, OS security updates, Docker updates, SSH key-only access, and restricted operator accounts.
+- Keep application logs free of credentials, private keys, payslip content, and email bodies.
+
+## Health checks and release gates
+
+- Compose health checks gate service startup and expose container readiness state.
+- Before each release: run CI, deploy to staging, apply migrations using a reviewed step, run tenant-isolation and role-permission tests, verify backups, test restore, exercise Arabic RTL/English LTR, and run smoke tests.
+- Roll back by pinning the previous known-good image tags and redeploying. Database rollback must be planned separately; never assume application rollback reverses a schema migration.
+- Monitor container health, disk usage, PostgreSQL storage, Redis memory/queue depth, S3 errors, email dead-letter count, TLS renewal, and backup age. Add an external uptime/alerting service before production traffic.
+
+## Known prerequisites not solved by this baseline
+
+- Cloud host sizing, high availability, managed database/Redis, multi-zone failover, WAF, centralized logs/metrics, and automated deployment credentials require a deployment-provider decision.
+- Email delivery needs a selected provider and credentials.
+- WPS/Mudad output must be bank-specific and bank-processed before upload; do not upload a locally generated draft as a final Mudad file.
+- ZATCA production clearance requires real production onboarding and validation; Phase-1 QR or local Phase-2 stamping is not proof of live compliance.
