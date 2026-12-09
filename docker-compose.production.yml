@@ -1,0 +1,207 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    logging: &default-logging
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["sh", "-c", "redis-server --appendonly yes --requirepass \"$$REDIS_PASSWORD\" --maxmemory 512mb --maxmemory-policy noeviction"]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD}
+    volumes:
+      - redis_data:/data
+    networks:
+      - data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    logging: *default-logging
+
+  migrate:
+    image: ${CORE_MIGRATE_IMAGE:?Set CORE_MIGRATE_IMAGE}
+    profiles: [migrate]
+    restart: "no"
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - data
+    logging: *default-logging
+
+  core:
+    image: ${CORE_IMAGE:?Set CORE_IMAGE}
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: "3001"
+      API_PREFIX: api/v1
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL}
+      REDIS_URL: ${REDIS_URL:?Set REDIS_URL}
+      CORS_ORIGINS: ${CORS_ORIGINS:?Set CORS_ORIGINS}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?Set JWT_ACCESS_SECRET}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?Set JWT_REFRESH_SECRET}
+      MFA_ENC_KEY: ${MFA_ENC_KEY:?Set MFA_ENC_KEY}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      INTEGRATIONS_API_BASE_URL: http://integrations:3003/api/v1
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:?Set INTERNAL_API_TOKEN}
+      HR_PORTAL_URL: https://${HR_DOMAIN:?Set HR_DOMAIN}
+      STORAGE_DRIVER: s3
+      S3_BUCKET: ${S3_BUCKET:?Set S3_BUCKET}
+      S3_REGION: ${S3_REGION:?Set S3_REGION}
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      S3_PATH_STYLE: ${S3_PATH_STYLE:-false}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?Set S3_ACCESS_KEY_ID}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?Set S3_SECRET_ACCESS_KEY}
+      ZATCA_ENVIRONMENT: ${ZATCA_ENVIRONMENT:-sandbox}
+      ZATCA_ONBOARDING_ENABLED: ${ZATCA_ONBOARDING_ENABLED:-false}
+      ZATCA_API_BASE_URL: ${ZATCA_API_BASE_URL:-}
+      ZATCA_CSID_CERTIFICATE_PEM: ${ZATCA_CSID_CERTIFICATE_PEM:-}
+      ZATCA_CSID_PRIVATE_KEY_PEM: ${ZATCA_CSID_PRIVATE_KEY_PEM:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - app
+      - data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/api/v1/health/ready').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    logging: *default-logging
+
+  erp-web:
+    image: ${ERP_WEB_IMAGE:?Set ERP_WEB_IMAGE}
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      API_BASE_URL: http://core:3001/api/v1
+    depends_on:
+      core:
+        condition: service_healthy
+    networks:
+      - app
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 20s
+      timeout: 5s
+      retries: 10
+      start_period: 45s
+    logging: *default-logging
+
+  hr-web:
+    image: ${HR_WEB_IMAGE:?Set HR_WEB_IMAGE}
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: "3002"
+      API_BASE_URL: http://core:3001/api/v1
+    depends_on:
+      core:
+        condition: service_healthy
+    networks:
+      - app
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3002/').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 20s
+      timeout: 5s
+      retries: 10
+      start_period: 45s
+    logging: *default-logging
+
+  integrations:
+    image: ${INTEGRATIONS_IMAGE:?Set INTEGRATIONS_IMAGE}
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: "3003"
+      API_PREFIX: api/v1
+      CORE_API_BASE_URL: http://core:3001/api/v1
+      REDIS_URL: ${REDIS_URL:?Set REDIS_URL}
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:?Set INTERNAL_API_TOKEN}
+      EMAIL_DELIVERY_ENDPOINT: ${EMAIL_DELIVERY_ENDPOINT:-}
+      EMAIL_DELIVERY_TOKEN: ${EMAIL_DELIVERY_TOKEN:-}
+      EMAIL_QUEUE_ENCRYPTION_KEY: ${EMAIL_QUEUE_ENCRYPTION_KEY:?Set EMAIL_QUEUE_ENCRYPTION_KEY}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    depends_on:
+      core:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - app
+      - data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3003/api/v1/health/ready').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 20s
+      timeout: 5s
+      retries: 10
+      start_period: 45s
+    logging: *default-logging
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      API_DOMAIN: ${API_DOMAIN:?Set API_DOMAIN}
+      ERP_DOMAIN: ${ERP_DOMAIN:?Set ERP_DOMAIN}
+      HR_DOMAIN: ${HR_DOMAIN:?Set HR_DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL:?Set ACME_EMAIL}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      erp-web:
+        condition: service_healthy
+      hr-web:
+        condition: service_healthy
+      core:
+        condition: service_healthy
+    networks:
+      - app
+    logging: *default-logging
+
+networks:
+  app:
+  data:
+    internal: true
+
+volumes:
+  postgres_data:
+  redis_data:
+  caddy_data:
+  caddy_config:

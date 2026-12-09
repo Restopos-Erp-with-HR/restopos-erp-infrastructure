@@ -6,6 +6,9 @@ Restopos ERP + HRMS platform.
 This repository is the **operational and architectural home** of the platform:
 
 - Local development stack (`docker-compose.yml`) — PostgreSQL + Redis.
+- Single-host production baseline (`docker-compose.production.yml`) — Caddy TLS ingress, isolated app/data networks, health checks, S3-only production storage, and a dedicated one-off Prisma migration image.
+- GHCR image publishing workflows in each application repository, with SBOM and provenance attestations.
+- Encrypted PostgreSQL backup, verification, and restore scripts using age.
 - Cross-repository **architecture documentation** (`docs/architecture/`).
 - Shared **engineering standards** (`docs/standards/`).
 - Reusable **CI templates** (`.github/workflows/`, `ci-templates/`).
@@ -50,6 +53,12 @@ To also remove development data volumes:
 ```bash
 docker compose down -v
 ```
+
+## Production baseline
+
+See [Production operations](docs/PRODUCTION_OPERATIONS.md) before using the production Compose stack. It is a single-host deployment baseline, not a high-availability or cloud-provider-specific architecture. Replace every placeholder in `.env.production.example`, pin all images to one tested release tag, rehearse migrations and restores in staging, and configure external alerting before production traffic.
+
+The application repositories publish images to GHCR on pushes to `main` and version tags. The core repository publishes a separate migration image; run it explicitly before starting a new application release.
 
 ## Documentation
 
