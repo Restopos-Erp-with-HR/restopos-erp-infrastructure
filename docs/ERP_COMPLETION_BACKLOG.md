@@ -11,6 +11,36 @@
 - Mark an item complete only after implementation, automated tests, and an end-to-end acceptance check.
 - For Saudi statutory features (ZATCA, WPS/Mudad, GOSI), validate against current official specifications and a qualified compliance review. Do not describe a preview/calculator as certified compliance.
 
+## Verified delivery update — 2026-12-09
+
+The following implementation PRs have been merged into their repositories. This records
+code integration and CI evidence only; it does not mark manual acceptance or production
+release as complete.
+
+| Work item | Integrated evidence | Remaining acceptance |
+|---|---|---|
+| Inventory stock operations | ERP web PR #11 | Verify branch/warehouse scope, count approval, adjustment reasons and movement history. |
+| RBAC administration | Core PR #30 + ERP web PR #12 | Run the authorization matrix, privilege-escalation and cross-tenant tests. |
+| ZATCA console | ERP web PR #13 | Verify actual Phase 2 API lifecycle separately from Phase 1 QR generation; do not claim live clearance without sandbox evidence. |
+| Master-data edit workflows | ERP web PR #15 | Complete field-level CRUD/detail audit and verify audit history. |
+| Cost-centre and AR/AP GL console | ERP web PR #18 | Verify account validation, open-period rules, draft posting, idempotency and reconciliation. |
+| Direct invoice creation | ERP web PR #19 | Test standard/simplified invoice types, seller tax profile, VAT calculations and issue workflow. |
+| HR back-office localization | HR web PR #20 | Run Arabic RTL / English LTR regression at desktop and mobile widths. |
+| Private payslip object storage | Core PR #31 | Verify encryption, tenant-scoped access, signed-download expiry, retention and migration of existing files. |
+| Durable email queue | Integrations PR #1 | Configure provider, test retries/dead-letter/idempotency and add localized templates and operational alerts. |
+| Production deployment baseline | Infrastructure PR #2; container images merged in core PR #33, ERP web PR #17, HR web PR #21 and integrations PR #2 | Staging/production deployment, rollback, migration gate and health-check rehearsal remain unperformed. |
+| Backup/restore baseline | Infrastructure PR #2 | Run restore drills; define and evidence RPO/RTO and retention. |
+
+### Audits completed
+
+- **Integrations source audit:** connector registry is still empty. The durable email queue is present; no concrete payment, ZATCA, SMS/OTP, delivery or webhook connector is registered.
+- **Infrastructure source audit:** production Compose/Caddy baseline and backup/restore scripts are present. It is a single-host baseline, not a high-availability deployment; centralized monitoring, alerting and tracing remain open.
+- **WPS/Mudad:** core PR #32 remains unmerged. Do not generate or use a wage file until the current official Mudad/bank SIF layout, required fields and acceptance samples are confirmed.
+
+### Additional HRMS gap discovered
+
+- **Training and certifications:** backend implementation is in core PR #34; the HR portal UI is being prepared separately. Keep both pending until the backend migration, CI, API authorization tests and portal acceptance pass.
+
 ## Workstream A — ERP web completion
 
 Repository: `restopos-erp-web` (with API work in `restopos-erp-core-v2` where needed).
