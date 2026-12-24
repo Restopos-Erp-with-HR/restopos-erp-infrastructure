@@ -34,6 +34,15 @@ This is a single-host Docker Compose baseline, not a claim that the platform is 
    ```
 9. Verify API readiness, ERP login, HR login, S3 upload/download, payroll PDF retrieval, email queue delivery, and ZATCA sandbox behavior before routing users to the release.
 
+## Onboarding a client
+
+1. Set `PLATFORM_BOOTSTRAP_EMAIL` and `PLATFORM_BOOTSTRAP_PASSWORD` for the first start only. Sign in to the ERP with them (leave the workspace code empty), then clear the password from `.env.production`.
+2. On the Platform page create the client with its owner's email. The owner receives an activation link that is valid for 7 days; the page shows whether the email was accepted and can send a new one. If it was not delivered, fix SMTP and resend: in production the link is never shown to the operator.
+3. The owner signs in and follows Setup: VAT profile, branch, chart of accounts, fiscal year, team, payroll mapping. Several legal entities each have their own checklist.
+4. When `ZATCA_ONBOARDING_ENABLED=true`, the client connects each legal entity from the ZATCA page with a one-time password generated in their own Fatoora portal. They never give us their Fatoora sign-in. Rehearse with `ZATCA_ENVIRONMENT=simulation` first; the environment applies to the whole deployment.
+
+`MFA_ENC_KEY` also encrypts every client's ZATCA private key. If it is lost or changed, every client has to connect to ZATCA again and all authenticator apps have to be set up again. Back it up separately from the database.
+
 ## Backups and recovery
 
 - Install the `age` CLI on the deployment host.
@@ -50,11 +59,11 @@ This is a single-host Docker Compose baseline, not a claim that the platform is 
 
 ## Security controls
 
-- Keep `.env.production`, age identity files, S3 credentials, JWT secrets, ZATCA CSID keys, and email-provider tokens out of Git and container images.
+- Keep `.env.production`, age identity files, S3 credentials, JWT secrets, `MFA_ENC_KEY`, SMTP credentials, and email-provider tokens out of Git and container images.
 - Use separate, randomly generated secrets for access tokens, refresh tokens, TOTP encryption, internal service authentication, and queue payload encryption.
 - Restrict S3 IAM credentials to the required bucket/prefix and operations. Keep the bucket private; do not enable public ACLs.
 - Restrict PostgreSQL and Redis to the internal Docker network. Use unique credentials and rotate them on a documented schedule.
-- Keep ZATCA live onboarding disabled until real CSID credentials, endpoint, OTP process, and certification checks are completed.
+- Keep `ZATCA_ONBOARDING_ENABLED=false` in production until a real connection, a cleared B2B invoice and a reported B2C invoice have succeeded against ZATCA's simulation environment and ZATCA's own validator accepts our XML.
 - Configure host firewall, OS security updates, Docker updates, SSH key-only access, and restricted operator accounts.
 - Keep application logs free of credentials, private keys, payslip content, and email bodies.
 
@@ -70,4 +79,4 @@ This is a single-host Docker Compose baseline, not a claim that the platform is 
 - Cloud host sizing, high availability, managed database/Redis, multi-zone failover, WAF, centralized logs/metrics, and automated deployment credentials require a deployment-provider decision.
 - Email delivery needs a selected provider endpoint/token and a shared internal API token plus queue encryption key. Payslip-ready messages are queued when an approved payroll run is marked paid; failed queue calls are logged and do not reverse the payroll payment state.
 - WPS/Mudad output in the application is a legacy HRSD bank-file draft, not a certified current Mudad SIF. Obtain the establishment bank's current input template and validate it before payroll use.
-- ZATCA production clearance requires real production onboarding and validation; Phase-1 QR or local Phase-2 stamping is not proof of live compliance.
+- The ZATCA integration has only been exercised against a local stand-in gateway. That is not proof of compliance.
