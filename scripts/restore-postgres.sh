@@ -17,6 +17,16 @@ if [[ ! -f "$BACKUP_FILE" || ! -f "$AGE_IDENTITY" ]]; then
   exit 1
 fi
 
+# Backups contain databases, not server roles. On a fresh server the roles named in
+# the table grants must exist first, or every grant fails and clients cannot work.
+docker compose --env-file .env.production -f docker-compose.production.yml \
+  exec -T postgres sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL'
+SELECT format('CREATE ROLE %I NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS', r)
+FROM unnest(ARRAY['restopos_app', 'restopos_tenant']) AS r
+WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) \gexec
+GRANT restopos_tenant TO CURRENT_USER;
+SQL
+
 echo "WARNING: this restores into the configured database and may overwrite existing data."
 age -d -i "$AGE_IDENTITY" "$BACKUP_FILE" \
   | docker compose --env-file .env.production -f docker-compose.production.yml \

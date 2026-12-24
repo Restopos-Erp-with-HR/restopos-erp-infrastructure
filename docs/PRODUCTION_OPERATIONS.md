@@ -16,7 +16,8 @@ This is a single-host Docker Compose baseline, not a claim that the platform is 
 2. Copy `.env.production.example` to `.env.production` on the host and replace every placeholder using a secret manager.
 3. Create DNS A/AAAA records for all three domains pointing to the host. Open inbound TCP 80/443 and UDP 443 only.
 4. Configure a private S3 bucket with default server-side encryption, versioning, a retention/lifecycle policy, and CORS limited to the ERP/HR origins for the required methods and headers.
-5. Verify `DATABASE_URL` and `REDIS_URL` credentials match the PostgreSQL and Redis service credentials. Keep passwords URL-safe or percent-encode reserved characters in URLs.
+5. The database user in `DATABASE_URL` runs both the migrations and the application, and needs the right to create roles (the bundled PostgreSQL user has it; on a managed database grant `CREATEROLE`). Migrations create `restopos_tenant`, the role that confines each client's queries to their own rows.
+   Verify `DATABASE_URL` and `REDIS_URL` credentials match the PostgreSQL and Redis service credentials. Keep passwords URL-safe or percent-encode reserved characters in URLs.
 6. Pull the pinned images and start only the data services:
    ```bash
    docker compose --env-file .env.production -f docker-compose.production.yml pull
@@ -55,6 +56,7 @@ This is a single-host Docker Compose baseline, not a claim that the platform is 
   AGE_IDENTITY=/secure/path/backup-identity.txt \
   CONFIRM_RESTORE=YES bash scripts/restore-postgres.sh
   ```
+- The restore script recreates the database roles first. Do not run `pg_restore` by hand on a new server without them: the data returns but every permission is missing and clients cannot work.
 - Define business-approved RPO/RTO targets before production. A database backup alone is not a complete disaster-recovery plan; include S3 object retention/versioning and Caddy data/config volumes.
 
 ## Security controls
