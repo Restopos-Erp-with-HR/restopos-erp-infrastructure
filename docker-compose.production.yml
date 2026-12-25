@@ -188,6 +188,8 @@ services:
       - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
       - prometheus_data:/prometheus
+    secrets:
+      - internal_api_token
     ports:
       - "127.0.0.1:9090:9090"
     depends_on:
@@ -265,6 +267,11 @@ networks:
   app:
   data:
     internal: true
+
+secrets:
+  # Read by Prometheus: the metrics endpoints answer only to this token.
+  internal_api_token:
+    environment: INTERNAL_API_TOKEN
 
 volumes:
   postgres_data:

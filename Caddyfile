@@ -7,7 +7,7 @@
 
 {$API_DOMAIN} {
   encode zstd gzip
-  @internalMetrics path /api/v1/metrics
+  @internalMetrics path /api/v1/metrics /api/v1/metrics/*
   respond @internalMetrics "Not Found" 404
   reverse_proxy core:3001
   header {

@@ -28,8 +28,10 @@ GRANT restopos_tenant TO CURRENT_USER;
 SQL
 
 echo "WARNING: this restores into the configured database and may overwrite existing data."
+# One transaction: a damaged file or any other error leaves the database as it was.
+# POSTGRES_USER must have the same name as on the server the backup came from.
 age -d -i "$AGE_IDENTITY" "$BACKUP_FILE" \
   | docker compose --env-file .env.production -f docker-compose.production.yml \
-      exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --no-owner'
+      exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --no-owner --single-transaction --exit-on-error'
 
 echo "Restore command completed. Run application smoke tests before reopening traffic."
