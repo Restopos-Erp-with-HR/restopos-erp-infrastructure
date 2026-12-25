@@ -1,5 +1,32 @@
 # Restopos observability baseline
 
+## Alerts to people
+
+The core service watches the installation by itself, without the monitoring profile. Every
+two minutes it checks Redis, the mail account, the integrations service, the age of the last
+backup, documents waiting for ZATCA, ZATCA certificates and repeating invoices. Server faults,
+broken pages, undelivered emails, documents ZATCA refused and messages from users are recorded
+as they happen. Each problem is one row with its reason and what to do, in English and Arabic.
+
+- The operator sees everything under **Platform admin → Status**, with the state of each client
+  and the computers that use the desktop app.
+- A client sees its own problems under **Alerts**.
+- Platform admins and the client's owners get one email for each new problem. A problem that
+  comes back within a day is not announced again.
+- Lasting problems close by themselves when the cause is gone; faults close after seven quiet
+  days; refused documents and messages stay until somebody marks them as solved.
+- `scripts/backup-postgres.sh` reports each finished backup. Without a report for 26 hours the
+  operator gets an alert.
+
+**What this cannot do:** a server that is down cannot send an email, and neither can one whose
+mail account fails or whose database is unreachable. Before the first client, have a service
+outside this server call these addresses every minute and send you a text message or email:
+
+- `https://API_DOMAIN/api/v1/health/ready` (database and Redis)
+- `https://ERP_DOMAIN/login`
+- `https://HR_DOMAIN/login`
+
+
 The optional monitoring profile provides private Prometheus scraping and a provisioned
 Grafana operations dashboard for the core and integrations APIs.
 
@@ -55,8 +82,6 @@ ssh -L 3030:127.0.0.1:3030 -L 9090:127.0.0.1:9090 deploy@YOUR_SERVER
 - Request counters are held in process memory and reset when a service restarts.
   Prometheus handles counter resets during rate calculations.
 - Duration sum/count provides average latency, not p95/p99 latency histograms.
-- Prometheus alert rules are evaluated, but no Alertmanager receiver or notification
-  destination is configured. Alerts will appear in Prometheus but will not page an
-  operator.
-- Set and test alert destinations, retention, volume backups and an on-call runbook
-  before treating this as production alerting.
+- Prometheus alert rules (error ratio, latency) show in Prometheus only; no Alertmanager is
+  configured. The emails described under "Alerts to people" do not depend on it.
+- Test that an alert email arrives, and write down who answers it, before the first client.

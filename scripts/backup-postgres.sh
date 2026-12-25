@@ -22,3 +22,18 @@ find "$BACKUP_DIR" -type f -name 'restopos-postgres-*.dump.age' \
   -mtime +"$BACKUP_RETENTION_DAYS" -delete
 
 echo "Encrypted PostgreSQL backup created: $OUTPUT"
+
+# Tell the monitor. When this stays away for 26 hours the operator gets an alert, so a
+# backup that fails, or was never scheduled, does not go unnoticed.
+docker compose --env-file .env.production -f docker-compose.production.yml \
+  exec -T core node -e '
+    fetch(`http://127.0.0.1:${process.env.PORT}/api/v1/metrics/backup`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${process.env.INTERNAL_API_TOKEN}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ detail: process.argv[1] }),
+    }).then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1));
+  ' "$(du -h "$OUTPUT" | cut -f1)" \
+  || echo "WARNING: the backup is fine, but the monitor could not be told" >&2

@@ -48,7 +48,7 @@ This is a single-host Docker Compose baseline, not a claim that the platform is 
 
 - Install the `age` CLI on the deployment host.
 - Generate an age recipient/identity pair. Store the public recipient in `.env.production`; keep the private identity offline or in a separate secure backup location.
-- Schedule `bash scripts/backup-postgres.sh` daily with the host scheduler. The script streams a PostgreSQL custom-format dump directly into age encryption; it does not write an unencrypted dump to disk.
+- Schedule `bash scripts/backup-postgres.sh` daily with the host scheduler. The script streams a PostgreSQL custom-format dump directly into age encryption; it does not write an unencrypted dump to disk. It also reports to the core service; without a report for 26 hours the operator is alerted (see OBSERVABILITY.md).
 - Verify every backup with `scripts/verify-backup.sh`. It reads the whole file, so damage anywhere in it is found, and it touches no database.
 - Perform a restore drill at least quarterly in an isolated environment:
   ```bash
